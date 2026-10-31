@@ -7,7 +7,31 @@ import javax.inject.Singleton
 @Singleton
 class HtmlTextExtractor @Inject constructor() {
 
+    /**
+     * Readability4J/jsoup recurse once per DOM level, so a deeply nested page overflows the ~1MB
+     * stack of a coroutine/worker thread (StackOverflowError is an Error, so it also bypasses the
+     * `catch (e: Exception)` below and used to abort the whole scrape run). Parse on a thread with
+     * a large stack, and treat an overflow that still happens as "no extractable content".
+     */
     fun extract(url: String, html: String): String? {
+        var result: String? = null
+        var failure: Throwable? = null
+        val worker = Thread(null, {
+            try {
+                result = extractOnCurrentThread(url, html)
+            } catch (e: StackOverflowError) {
+                result = null
+            } catch (e: Throwable) {
+                failure = e
+            }
+        }, "html-extract", EXTRACT_STACK_BYTES)
+        worker.start()
+        worker.join()
+        failure?.let { throw it }
+        return result
+    }
+
+    private fun extractOnCurrentThread(url: String, html: String): String? {
         return try {
             // Strip script/style tags before readability processing — many sites embed
             // inline JS (ad loaders, newsletter forms) directly inside <article>, causing
@@ -38,6 +62,7 @@ class HtmlTextExtractor @Inject constructor() {
     }
 
     companion object {
+        private const val EXTRACT_STACK_BYTES = 64L * 1024 * 1024
         private val SCRIPT_RE = Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE)
         private val STYLE_RE = Regex("<style[^>]*>[\\s\\S]*?</style>", RegexOption.IGNORE_CASE)
     }

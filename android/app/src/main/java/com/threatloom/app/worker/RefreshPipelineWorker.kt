@@ -180,7 +180,7 @@ class RefreshPipelineWorker @AssistedInject constructor(
             throw e
         } catch (e: Exception) {
             appLogger.e(TAG, "Pipeline failed", e)
-            return Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Unknown error")))
+            return Result.failure(workDataOf(KEY_ERROR to (e.message ?: e::class.java.simpleName)))
         } finally {
             confirmDeferred?.let { costConfirmationGate.cancelIfPending(it) }
             appEvent.setPipelineRunning(false)
