@@ -1,5 +1,6 @@
 package com.threatloom.app.domain.usecase
 
+import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.threatloom.app.data.remote.dto.*
@@ -19,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import retrofit2.HttpException
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -39,6 +41,7 @@ class SummarizeArticlesUseCase @Inject constructor(
     }
     companion object {
         private const val TAG = "SummarizeArticles"
+        private const val RESPONSE_LOG_CHARS = 400
         private const val MAX_CONTENT_CHARS = 20000
 
         // Not a compile-time constant (embeds TlcTaxonomy.promptBlock), but still computed once
@@ -457,9 +460,21 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
                     cacheSystemPrompt = true
                 ).content
 
-                val result = summaryAdapter.fromLlmJson(resultJson) { e ->
-                    appLogger.w(TAG, "Summary JSON had invalid escapes (${e.message}); retrying with repaired text")
-                } ?: return false
+                val result = try {
+                    summaryAdapter.fromLlmJson(resultJson) { e ->
+                        appLogger.w(TAG, "Summary JSON had invalid escapes (${e.message}); retrying with repaired text")
+                    }
+                } catch (e: IOException) {
+                    // Moshi's JsonEncodingException (malformed JSON) and EOFException are IOExceptions.
+                    logUnparseableResponse(id, resultJson)
+                    throw e
+                } catch (e: JsonDataException) {
+                    logUnparseableResponse(id, resultJson)
+                    throw e
+                } ?: run {
+                    logUnparseableResponse(id, resultJson)
+                    return false
+                }
                 val summaryMd = markdownComposer.compose(result)
                 // Kaido's Blog has its own fixed category — override the LLM's tags so
                 // these articles never get classified into malware/vulnerability/etc.
@@ -504,6 +519,18 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
             }
         }
         return false
+    }
+
+    /**
+     * Records enough of a response that failed to parse to diagnose why (empty reply, refusal,
+     * truncation, markdown fence, ...): its length plus the head and tail, with newlines escaped
+     * so each fits on one log line.
+     */
+    private fun logUnparseableResponse(articleId: Long, raw: String) {
+        fun snippet(t: String) = t.replace("\r", "\\r").replace("\n", "\\n")
+        val head = snippet(raw.take(RESPONSE_LOG_CHARS))
+        val tail = if (raw.length > RESPONSE_LOG_CHARS * 2) " … tail: " + snippet(raw.takeLast(RESPONSE_LOG_CHARS)) else ""
+        appLogger.e(TAG, "Unparseable summary response for article $articleId (${raw.length} chars): head: $head$tail")
     }
 
     private suspend fun markFailed(articleId: Long) {
