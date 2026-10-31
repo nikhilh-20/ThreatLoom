@@ -114,4 +114,7 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
+
+    // Unit tests
+    testImplementation("junit:junit:4.13.2")
 }
