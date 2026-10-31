@@ -2,10 +2,12 @@ package com.threatloom.app.worker
 
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.threatloom.app.domain.service.CostConfirmationGate
@@ -70,7 +72,18 @@ class RefreshPipelineWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
-        setForeground(buildForegroundInfo("Starting…", indeterminate = true))
+        try {
+            setForeground(buildForegroundInfo("Starting…", indeterminate = true))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // setForeground throws when the app isn't allowed to start a foreground service right
+            // now (API 31+ background restriction, e.g. a rerun after the dataSync timeout stopped
+            // the work) or the work is no longer running. Fail with a readable reason instead of
+            // an unexplained "Unknown error".
+            appLogger.e(TAG, "Could not enter foreground", e)
+            return Result.failure(workDataOf(KEY_ERROR to "Couldn't start background processing: ${e.message ?: "unknown reason"}"))
+        }
         appEvent.setPipelineRunning(true)
 
         var confirmDeferred: CompletableDeferred<Boolean>? = null
@@ -159,6 +172,11 @@ class RefreshPipelineWorker @AssistedInject constructor(
                 } ?: workDataOf()
             )
         } catch (e: CancellationException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT
+            ) {
+                appLogger.w(TAG, "Stopped: Android's foreground-service time limit for data sync was reached")
+            }
             throw e
         } catch (e: Exception) {
             appLogger.e(TAG, "Pipeline failed", e)
