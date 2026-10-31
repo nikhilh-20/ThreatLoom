@@ -48,7 +48,7 @@ Guidelines:
 
         val article = articleRepository.getArticleById(articleId)
         val title = article?.title ?: "Unknown"
-        val rawContent = articleRepository.getContentRaw(articleId)
+        val rawContent = articleRepository.getContentRawPrefix(articleId, MAX_CONTEXT_CHARS)
         val content = when {
             !rawContent.isNullOrBlank() -> rawContent.take(MAX_CONTEXT_CHARS)
             !article?.summaryText.isNullOrBlank() -> article!!.summaryText!!.take(MAX_CONTEXT_CHARS)

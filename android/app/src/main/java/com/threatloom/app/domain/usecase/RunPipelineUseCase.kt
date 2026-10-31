@@ -20,6 +20,8 @@ data class PipelineProgress(
 ) {
     /** 0f..1f overall progress across all 4 stages (fetch, scrape, summarize, embed) */
     val overallFraction: Float get() {
+        // The tlc-tag backfill is a single-stage run, so its stage fraction is the overall fraction.
+        if (stage == "tag") return if (total > 0) (current.toFloat() / total).coerceIn(0f, 1f) else 0f
         val stageWeight = when (stage) {
             "fetch" -> 0
             "scrape" -> 1

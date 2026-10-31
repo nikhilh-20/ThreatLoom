@@ -25,13 +25,11 @@ import com.threatloom.app.domain.usecase.CategorizeArticlesUseCase
 import com.threatloom.app.domain.usecase.CostEstimate
 import com.threatloom.app.domain.usecase.EmbedArticlesUseCase
 import com.threatloom.app.domain.usecase.FetchKaidoBlogUseCase
-import com.threatloom.app.domain.usecase.ReprocessFailuresUseCase
 import com.threatloom.app.util.AppEvent
 import com.threatloom.app.util.DateUtils
 import com.threatloom.app.worker.RefreshPipelineWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -56,7 +54,6 @@ class DashboardViewModel @Inject constructor(
     private val summaryRepository: SummaryRepository,
     private val embeddingRepository: EmbeddingRepository,
     private val embedArticlesUseCase: EmbedArticlesUseCase,
-    private val reprocessFailuresUseCase: ReprocessFailuresUseCase,
     private val backfillTlcTagsUseCase: BackfillTlcTagsUseCase,
     private val settingsDataStore: SettingsDataStore,
     private val appEvent: AppEvent,
@@ -94,11 +91,6 @@ class DashboardViewModel @Inject constructor(
     private val _actualCost = MutableStateFlow<ActualCostInfo?>(null)
     val actualCost: StateFlow<ActualCostInfo?> = _actualCost.asStateFlow()
 
-    // Local cost-confirmation gate for runReprocess()/backfillTlcTags(), which stay on
-    // viewModelScope. The worker-driven refresh/custom-URL path uses [costConfirmationGate]
-    // instead, since that work outlives this ViewModel.
-    private var reprocessCostDeferred: CompletableDeferred<Boolean>? = null
-
     private val _selectedDays = MutableStateFlow(0)
     val selectedDays: StateFlow<Int> = _selectedDays.asStateFlow()
 
@@ -127,6 +119,9 @@ class DashboardViewModel @Inject constructor(
     private var liveReloadJob: Job? = null
     private var embedJob: Job? = null
     private var activePipelineWorkId: UUID? = null
+    // Set once the actual-cost dialog was raised from live WorkInfo progress, so the completion
+    // fallback (worker output) doesn't raise it a second time after the user dismissed it.
+    private var actualCostShownFromProgress = false
 
     init {
         viewModelScope.launch {
@@ -168,8 +163,15 @@ class DashboardViewModel @Inject constructor(
                     val nonTerminal = infos.filter { !it.state.isFinished }
                     val running = nonTerminal.isNotEmpty()
                     _isRefreshing.value = running
+                    _isReScraping.value = nonTerminal.any { RefreshPipelineWorker.MODE_RESCRAPE in it.tags }
+                    _isReSummarizing.value = nonTerminal.any {
+                        RefreshPipelineWorker.MODE_RESUMMARIZE in it.tags ||
+                            RefreshPipelineWorker.MODE_SUMMARIZE_UNSUMMARIZED in it.tags
+                    }
+                    _isBackfillingTlcTags.value = nonTerminal.any { RefreshPipelineWorker.MODE_BACKFILL_TLC_TAGS in it.tags }
 
                     if (running && !wasRunning) {
+                        actualCostShownFromProgress = false
                         _refreshProgress.value = 0f
                         _refreshStatus.value = "Starting…"
                         liveReloadJob = viewModelScope.launch {
@@ -200,16 +202,26 @@ class DashboardViewModel @Inject constructor(
                             val model = tracked.progress.getString(RefreshPipelineWorker.KEY_ACTUAL_COST_MODEL) ?: ""
                             if (_actualCost.value?.articleCount != count || _actualCost.value?.actualCost != amount) {
                                 _actualCost.value = ActualCostInfo(count, amount, model)
+                                actualCostShownFromProgress = true
                             }
                         }
                     } else if (tracked.id == activePipelineWorkId) {
                         activePipelineWorkId = null
                         val aborted = tracked.state == WorkInfo.State.CANCELLED
                         when (tracked.state) {
-                            WorkInfo.State.CANCELLED -> _refreshStatus.value = "Refresh aborted"
+                            WorkInfo.State.CANCELLED -> _refreshStatus.value = "Aborted"
                             WorkInfo.State.FAILED -> _refreshStatus.value =
                                 "Error: ${tracked.outputData.getString(RefreshPipelineWorker.KEY_ERROR) ?: "Unknown error"}"
                             else -> {}
+                        }
+                        if (tracked.state == WorkInfo.State.SUCCEEDED && !actualCostShownFromProgress &&
+                            tracked.outputData.keyValueMap.containsKey(RefreshPipelineWorker.KEY_ACTUAL_COST_AMOUNT)
+                        ) {
+                            _actualCost.value = ActualCostInfo(
+                                tracked.outputData.getInt(RefreshPipelineWorker.KEY_ACTUAL_COST_ARTICLE_COUNT, 0),
+                                tracked.outputData.getDouble(RefreshPipelineWorker.KEY_ACTUAL_COST_AMOUNT, 0.0),
+                                tracked.outputData.getString(RefreshPipelineWorker.KEY_ACTUAL_COST_MODEL) ?: ""
+                            )
                         }
                         loadData()
                         WorkManager.getInstance(application).pruneWork()
@@ -237,19 +249,7 @@ class DashboardViewModel @Inject constructor(
             val cutoff = if (_selectedDays.value > 0) DateUtils.cutoffIso(_selectedDays.value) else null
             try {
                 _categories.value = categorizeArticlesUseCase.getCategories(sinceDate = cutoff)
-                _stats.value = DashboardStats(
-                    totalArticles = articleRepository.countAll(),
-                    totalSources = sourceRepository.countEnabled(),
-                    totalSummaries = summaryRepository.countAll(),
-                    articlesLast24h = articleRepository.countLast24h(),
-                    totalEmbedded = embeddingRepository.countAll(),
-                    scrapeFailed = articleRepository.countScrapeFailed(),
-                    unsummarized = articleRepository.countUnsummarized(),
-                    summaryFailed = summaryRepository.countFailed(),
-                    pendingScrape = articleRepository.countUnscraped(),
-                    duplicates = articleRepository.countDuplicates(),
-                    missingTlcTags = backfillTlcTagsUseCase.countPending()
-                )
+                _stats.value = buildStats()
             } catch (_: Exception) {}
 
             try {
@@ -312,7 +312,12 @@ class DashboardViewModel @Inject constructor(
      * `_isRefreshing` guards above.
      */
     private fun enqueuePipeline(data: Data) {
-        val request = OneTimeWorkRequestBuilder<RefreshPipelineWorker>().setInputData(data).build()
+        // Tag with the mode so observePipelineWork can tell which stats action is running, even
+        // after this ViewModel is recreated mid-run.
+        val request = OneTimeWorkRequestBuilder<RefreshPipelineWorker>()
+            .setInputData(data)
+            .apply { data.getString(RefreshPipelineWorker.KEY_MODE)?.let { addTag(it) } }
+            .build()
         activePipelineWorkId = request.id
         WorkManager.getInstance(application)
             .enqueueUniqueWork(RefreshPipelineWorker.WORK_NAME, ExistingWorkPolicy.KEEP, request)
@@ -358,134 +363,58 @@ class DashboardViewModel @Inject constructor(
         embedJob = null
     }
 
-    fun confirmCost() {
-        val deferred = reprocessCostDeferred
-        if (deferred != null) {
-            deferred.complete(true)
-            reprocessCostDeferred = null
-            _costConfirmation.value = null
-        } else {
-            costConfirmationGate.approve()
-        }
-    }
+    fun confirmCost() = costConfirmationGate.approve()
 
-    fun declineCost() {
-        val deferred = reprocessCostDeferred
-        if (deferred != null) {
-            deferred.complete(false)
-            reprocessCostDeferred = null
-            _costConfirmation.value = null
-        } else {
-            costConfirmationGate.decline()
-        }
-    }
+    fun declineCost() = costConfirmationGate.decline()
 
     fun dismissActualCost() {
         _actualCost.value = null
     }
 
-    fun summarizeUnsummarized() =
-        runReprocess(ReprocessFailuresUseCase.Mode.SUMMARIZE_UNSUMMARIZED, _isReSummarizing)
+    fun summarizeUnsummarized() = enqueueRetry(RefreshPipelineWorker.MODE_SUMMARIZE_UNSUMMARIZED)
 
-    fun reScrapeFailures() =
-        runReprocess(ReprocessFailuresUseCase.Mode.RESCRAPE, _isReScraping)
+    fun reScrapeFailures() = enqueueRetry(RefreshPipelineWorker.MODE_RESCRAPE)
 
-    fun reSummarizeFailures() =
-        runReprocess(ReprocessFailuresUseCase.Mode.RESUMMARIZE, _isReSummarizing)
+    fun reSummarizeFailures() = enqueueRetry(RefreshPipelineWorker.MODE_RESUMMARIZE)
+
+    /** Backfills tlc- catalogue tags onto articles summarized before the catalogue existed. */
+    fun backfillTlcTags() = enqueueRetry(RefreshPipelineWorker.MODE_BACKFILL_TLC_TAGS)
 
     /**
-     * Drives a failure-reprocess action through [ReprocessFailuresUseCase] with the same cost-dialog
-     * wiring as the refresh pipeline (estimate confirmation + actual-cost readout). [busy] is the
-     * busy flag to toggle (re-scrape vs re-summarize) for the progress UI.
+     * Stats-section retry actions run in [RefreshPipelineWorker] — same foreground notification,
+     * cost-confirmation gate and progress reporting as a refresh — so they keep going when the
+     * app is backgrounded (a ViewModel-scoped run is frozen by Android once the app is cached).
      */
-    private fun runReprocess(mode: ReprocessFailuresUseCase.Mode, busy: MutableStateFlow<Boolean>) {
-        if (_isRefreshing.value || _isReScraping.value || _isReSummarizing.value || _isEmbedding.value) return
-        viewModelScope.launch {
-            busy.value = true
-            _refreshProgress.value = 0f
-            try {
-                reprocessFailuresUseCase(
-                    mode = mode,
-                    onProgress = { progress ->
-                        _refreshStatus.value = progress.detail
-                        _refreshProgress.value = progress.overallFraction
-                    },
-                    onConfirmCost = { estimate ->
-                        val deferred = CompletableDeferred<Boolean>()
-                        reprocessCostDeferred = deferred
-                        _costConfirmation.value = estimate
-                        deferred
-                    },
-                    onActualCost = { info -> _actualCost.value = info },
-                    onRateLimited = {
-                        _snackbarMessage.tryEmit("Rate limit reached — processing will be slower and some summarizations may fail")
-                    }
-                )
-            } catch (_: CancellationException) {
-            } catch (e: Exception) {
-                // Status is cleared below, so report the failure via snackbar to keep it visible.
-                _snackbarMessage.tryEmit("Reprocess failed: ${e.message}")
-            }
-            withContext(NonCancellable) {
-                loadData()
-                _refreshStatus.value = null
-                _refreshProgress.value = 0f
-                busy.value = false
-            }
-        }
+    private fun enqueueRetry(mode: String) {
+        if (_isRefreshing.value || _isEmbedding.value) return
+        enqueuePipeline(workDataOf(RefreshPipelineWorker.KEY_MODE to mode))
     }
 
     /**
-     * Backfills tlc- catalogue tags onto articles summarized before the catalogue existed, using
-     * the same cost-dialog wiring as [runReprocess] (estimate confirmation + actual-cost readout).
+     * Single source of truth for the stats card. loadDataQuietly() runs every 15s during a
+     * pipeline run, so it must fill every field (a missing one defaults to 0 and hides its row,
+     * including the retry spinner the user just tapped).
      */
-    fun backfillTlcTags() {
-        if (_isRefreshing.value || _isReScraping.value || _isReSummarizing.value || _isEmbedding.value || _isBackfillingTlcTags.value) return
-        viewModelScope.launch {
-            _isBackfillingTlcTags.value = true
-            _refreshProgress.value = 0f
-            try {
-                backfillTlcTagsUseCase(
-                    onProgress = { progress ->
-                        _refreshStatus.value = progress.detail
-                        _refreshProgress.value = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
-                    },
-                    onConfirmCost = { estimate ->
-                        val deferred = CompletableDeferred<Boolean>()
-                        reprocessCostDeferred = deferred
-                        _costConfirmation.value = estimate
-                        deferred
-                    },
-                    onActualCost = { info -> _actualCost.value = info }
-                )
-            } catch (_: CancellationException) {
-            } catch (e: Exception) {
-                _refreshStatus.value = "Error: ${e.message}"
-            }
-            withContext(NonCancellable) {
-                loadData()
-                _refreshStatus.value = null
-                _refreshProgress.value = 0f
-                _isBackfillingTlcTags.value = false
-            }
-        }
-    }
+    private suspend fun buildStats() = DashboardStats(
+        totalArticles = articleRepository.countAll(),
+        totalSources = sourceRepository.countEnabled(),
+        totalSummaries = summaryRepository.countAll(),
+        articlesLast24h = articleRepository.countLast24h(),
+        totalEmbedded = embeddingRepository.countAll(),
+        scrapeFailed = articleRepository.countScrapeFailed(),
+        unsummarized = articleRepository.countUnsummarized(),
+        summaryFailed = summaryRepository.countFailed(),
+        pendingScrape = articleRepository.countUnscraped(),
+        duplicates = articleRepository.countDuplicates(),
+        missingTlcTags = backfillTlcTagsUseCase.countPending()
+    )
 
     /** Reload categories and stats without changing isLoading (avoids flicker during refresh). */
     private suspend fun loadDataQuietly() {
         val cutoff = if (_selectedDays.value > 0) DateUtils.cutoffIso(_selectedDays.value) else null
         try {
             _categories.value = categorizeArticlesUseCase.getCategories(sinceDate = cutoff)
-            _stats.value = DashboardStats(
-                totalArticles = articleRepository.countAll(),
-                totalSources = sourceRepository.countEnabled(),
-                totalSummaries = summaryRepository.countAll(),
-                articlesLast24h = articleRepository.countLast24h(),
-                totalEmbedded = embeddingRepository.countAll(),
-                scrapeFailed = articleRepository.countScrapeFailed(),
-                unsummarized = articleRepository.countUnsummarized(),
-                summaryFailed = summaryRepository.countFailed()
-            )
+            _stats.value = buildStats()
         } catch (_: Exception) {}
     }
 }

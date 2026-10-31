@@ -410,7 +410,7 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
     suspend fun invokeForArticle(articleId: Long): InvokeResult {
         if (!llmService.hasApiKey(LlmFeature.SUMMARIZATION)) return InvokeResult.Error("No API key configured")
         val title = articleRepository.getTitle(articleId) ?: return InvokeResult.Error("Article not found")
-        val contentRaw = articleRepository.getContentRaw(articleId) ?: return InvokeResult.Error("No content available")
+        val contentRaw = articleRepository.getContentRawPrefix(articleId, MAX_CONTENT_CHARS + 1) ?: return InvokeResult.Error("No content available")
         val sourceName = articleRepository.getArticleById(articleId)?.sourceName
         val model = llmService.getModelName(LlmFeature.SUMMARIZATION)
         val before = costTracker.getSnapshot()

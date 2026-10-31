@@ -23,6 +23,7 @@ fun StatsSidebar(
     isResummarizingUnsummarized: Boolean = false,
     onBackfillTlcTags: (() -> Unit)? = null,
     isBackfillingTlcTags: Boolean = false,
+    isBusy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -41,6 +42,7 @@ fun StatsSidebar(
                     value = stats.unsummarized.toString(),
                     onAction = onSummarizeUnsummarized,
                     isRunning = isResummarizingUnsummarized,
+                    isBusy = isBusy,
                     valueColor = MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -49,7 +51,8 @@ fun StatsSidebar(
                     label = "Scrape failed",
                     value = stats.scrapeFailed.toString(),
                     onAction = onReScrape,
-                    isRunning = isReScraping
+                    isRunning = isReScraping,
+                    isBusy = isBusy
                 )
             }
             if (stats.summaryFailed > 0) {
@@ -57,7 +60,8 @@ fun StatsSidebar(
                     label = "Summary failed",
                     value = stats.summaryFailed.toString(),
                     onAction = onReSummarize,
-                    isRunning = isReSummarizing
+                    isRunning = isReSummarizing,
+                    isBusy = isBusy
                 )
             }
             if (stats.missingTlcTags > 0) {
@@ -66,6 +70,7 @@ fun StatsSidebar(
                     value = stats.missingTlcTags.toString(),
                     onAction = onBackfillTlcTags,
                     isRunning = isBackfillingTlcTags,
+                    isBusy = isBusy,
                     valueColor = MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -96,6 +101,7 @@ private fun ActionStatRow(
     value: String,
     onAction: (() -> Unit)?,
     isRunning: Boolean,
+    isBusy: Boolean = false,
     valueColor: Color = MaterialTheme.colorScheme.error
 ) {
     Row(
@@ -109,7 +115,7 @@ private fun ActionStatRow(
             if (onAction != null) {
                 IconButton(
                     onClick = onAction,
-                    enabled = !isRunning,
+                    enabled = !isRunning && !isBusy,
                     modifier = Modifier.size(20.dp)
                 ) {
                     if (isRunning) {

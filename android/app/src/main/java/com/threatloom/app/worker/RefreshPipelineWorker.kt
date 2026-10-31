@@ -10,9 +10,11 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.threatloom.app.domain.service.CostConfirmationGate
 import com.threatloom.app.domain.usecase.ActualCostInfo
+import com.threatloom.app.domain.usecase.BackfillTlcTagsUseCase
 import com.threatloom.app.domain.usecase.CostEstimate
 import com.threatloom.app.domain.usecase.PipelineProgress
 import com.threatloom.app.domain.usecase.ProcessCustomUrlsUseCase
+import com.threatloom.app.domain.usecase.ReprocessFailuresUseCase
 import com.threatloom.app.domain.usecase.RunPipelineUseCase
 import com.threatloom.app.notification.RefreshNotificationHelper
 import com.threatloom.app.util.AppEvent
@@ -28,6 +30,8 @@ class RefreshPipelineWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val runPipelineUseCase: RunPipelineUseCase,
     private val processCustomUrlsUseCase: ProcessCustomUrlsUseCase,
+    private val reprocessFailuresUseCase: ReprocessFailuresUseCase,
+    private val backfillTlcTagsUseCase: BackfillTlcTagsUseCase,
     private val costConfirmationGate: CostConfirmationGate,
     private val appEvent: AppEvent,
     private val appLogger: AppLogger
@@ -42,6 +46,13 @@ class RefreshPipelineWorker @AssistedInject constructor(
         const val MODE_REFRESH = "refresh"
         const val MODE_SINCE_LAST = "refresh_since_last"
         const val MODE_CUSTOM_URLS = "custom_urls"
+
+        // Stats-section retry actions. They run here (not in the ViewModel) so they get the same
+        // foreground notification and survive the app being backgrounded/frozen.
+        const val MODE_RESCRAPE = "rescrape_failures"
+        const val MODE_RESUMMARIZE = "resummarize_failures"
+        const val MODE_SUMMARIZE_UNSUMMARIZED = "summarize_unsummarized"
+        const val MODE_BACKFILL_TLC_TAGS = "backfill_tlc_tags"
 
         const val KEY_LOOKBACK_DAYS = "lookback_days"
         const val KEY_URLS = "urls"
@@ -63,6 +74,7 @@ class RefreshPipelineWorker @AssistedInject constructor(
         appEvent.setPipelineRunning(true)
 
         var confirmDeferred: CompletableDeferred<Boolean>? = null
+        var actualCostInfo: ActualCostInfo? = null
         try {
             val onProgress: suspend (PipelineProgress) -> Unit = { progress ->
                 val text = if (progress.stage == "confirm") {
@@ -89,6 +101,7 @@ class RefreshPipelineWorker @AssistedInject constructor(
                 deferred
             }
             val onActualCost: (ActualCostInfo) -> Unit = { info ->
+                actualCostInfo = info
                 setProgressAsync(
                     workDataOf(
                         KEY_STAGE to STAGE_ACTUAL_COST,
@@ -124,9 +137,27 @@ class RefreshPipelineWorker @AssistedInject constructor(
                     onActualCost = onActualCost,
                     onRateLimited = onRateLimited
                 )
+                MODE_RESCRAPE -> reprocess(ReprocessFailuresUseCase.Mode.RESCRAPE, onProgress, onConfirmCost, onActualCost, onRateLimited)
+                MODE_RESUMMARIZE -> reprocess(ReprocessFailuresUseCase.Mode.RESUMMARIZE, onProgress, onConfirmCost, onActualCost, onRateLimited)
+                MODE_SUMMARIZE_UNSUMMARIZED -> reprocess(ReprocessFailuresUseCase.Mode.SUMMARIZE_UNSUMMARIZED, onProgress, onConfirmCost, onActualCost, onRateLimited)
+                MODE_BACKFILL_TLC_TAGS -> backfillTlcTagsUseCase(
+                    onProgress = onProgress,
+                    onConfirmCost = onConfirmCost,
+                    onActualCost = onActualCost
+                )
                 else -> throw IllegalArgumentException("Unknown pipeline mode: $mode")
             }
-            return Result.success()
+            // WorkInfo.progress is overwritten by the next setProgress (and empty once finished),
+            // so the actual cost is also returned as output for the UI to read on completion.
+            return Result.success(
+                actualCostInfo?.let {
+                    workDataOf(
+                        KEY_ACTUAL_COST_ARTICLE_COUNT to it.articleCount,
+                        KEY_ACTUAL_COST_AMOUNT to it.actualCost,
+                        KEY_ACTUAL_COST_MODEL to it.modelName
+                    )
+                } ?: workDataOf()
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -137,6 +168,20 @@ class RefreshPipelineWorker @AssistedInject constructor(
             appEvent.setPipelineRunning(false)
         }
     }
+
+    private suspend fun reprocess(
+        mode: ReprocessFailuresUseCase.Mode,
+        onProgress: suspend (PipelineProgress) -> Unit,
+        onConfirmCost: suspend (CostEstimate) -> CompletableDeferred<Boolean>,
+        onActualCost: (ActualCostInfo) -> Unit,
+        onRateLimited: () -> Unit
+    ) = reprocessFailuresUseCase(
+        mode = mode,
+        onProgress = onProgress,
+        onConfirmCost = onConfirmCost,
+        onActualCost = onActualCost,
+        onRateLimited = onRateLimited
+    )
 
     private fun buildForegroundInfo(text: String, current: Int = 0, total: Int = 0, indeterminate: Boolean = false): ForegroundInfo {
         val notification = RefreshNotificationHelper.build(applicationContext, id, text, current, total, indeterminate)

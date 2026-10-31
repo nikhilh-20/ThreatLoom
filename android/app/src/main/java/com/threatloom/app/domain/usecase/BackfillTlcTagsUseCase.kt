@@ -66,16 +66,25 @@ Respond ONLY with valid JSON: {"tlc_tags": [...]}"""
         onConfirmCost: (suspend (CostEstimate) -> CompletableDeferred<Boolean>)? = null,
         onActualCost: ((ActualCostInfo) -> Unit)? = null
     ): Int {
-        if (!llmService.hasApiKey(LlmFeature.TLC_TAGGING)) return 0
+        if (!llmService.hasApiKey(LlmFeature.TLC_TAGGING)) {
+            onProgress?.invoke(PipelineProgress("done", "Done"))
+            return 0
+        }
         val articleIds = summaryRepository.getArticleIdsMissingTlcTags()
-        if (articleIds.isEmpty()) return 0
+        if (articleIds.isEmpty()) {
+            onProgress?.invoke(PipelineProgress("done", "Done"))
+            return 0
+        }
 
         val model = llmService.getModelName(LlmFeature.TLC_TAGGING)
         if (onConfirmCost != null) {
             val estimate = costTracker.estimateTlcTaggingCost(articleIds.size, model)
             onProgress?.invoke(PipelineProgress("confirm", "Awaiting cost confirmation…", 0, articleIds.size))
             val approved = onConfirmCost(CostEstimate(articleIds.size, estimate, model)).await()
-            if (!approved) return 0
+            if (!approved) {
+                onProgress?.invoke(PipelineProgress("done", "Done"))
+                return 0
+            }
         }
 
         val before = costTracker.getSnapshot()

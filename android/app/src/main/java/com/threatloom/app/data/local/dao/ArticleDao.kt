@@ -195,7 +195,7 @@ interface ArticleDao {
 data class UnscrapedArticle(val id: Long, val url: String)
 data class IdUrlTuple(val id: Long, val url: String)
 // content_raw is deliberately omitted: loading hundreds of article bodies in one cursor overflows
-// the 2MB CursorWindow (SQLiteBlobTooBigException). Fetch it per article via getContentRaw().
+// the 2MB CursorWindow (SQLiteBlobTooBigException). Fetch it per article via getContentRawPrefix().
 data class UnsummarizedArticle(val id: Long, val title: String, val url: String, val source_name: String?)
 data class UnembeddedArticle(val id: Long, val title: String, val summary_text: String)
 data class DedupCandidate(

@@ -242,7 +242,8 @@ fun DashboardScreen(
                         onSummarizeUnsummarized = if (stats.unsummarized > 0) viewModel::summarizeUnsummarized else null,
                         isResummarizingUnsummarized = isReSummarizing,
                         onBackfillTlcTags = if (stats.missingTlcTags > 0) viewModel::backfillTlcTags else null,
-                        isBackfillingTlcTags = isBackfillingTlcTags
+                        isBackfillingTlcTags = isBackfillingTlcTags,
+                        isBusy = isRefreshing || isEmbedding
                     )
                 }
                 item {
