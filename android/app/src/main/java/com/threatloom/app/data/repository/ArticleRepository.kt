@@ -104,6 +104,7 @@ class ArticleRepository @Inject constructor(
     }
 
     suspend fun getContentRaw(articleId: Long): String? = articleDao.getContentRaw(articleId)
+    suspend fun getContentRawPrefix(articleId: Long, maxChars: Int): String? = articleDao.getContentRawPrefix(articleId, maxChars)
     suspend fun getTitle(articleId: Long): String? = articleDao.getTitle(articleId)
 
     private fun ArticleWithSummaryTuple.toDomain() = ArticleWithSummary(

@@ -377,10 +377,12 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
                     semaphore.acquire()
                     try {
                         appLogger.i(TAG, "Summarizing article ${article.id}: ${article.title.take(60)}")
-                        val ok = summarizeOne(
+                        // +1 so summarizeOne's `length > MAX_CONTENT_CHARS` truncation check still fires.
+                        val contentRaw = articleRepository.getContentRawPrefix(article.id, MAX_CONTENT_CHARS + 1)
+                        val ok = !contentRaw.isNullOrEmpty() && summarizeOne(
                             id = article.id,
                             title = article.title,
-                            contentRaw = article.content_raw,
+                            contentRaw = contentRaw,
                             sourceName = article.source_name,
                             onRateLimited = {
                                 if (rateLimitNotified.compareAndSet(false, true)) onRateLimited?.invoke()

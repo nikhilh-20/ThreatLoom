@@ -423,7 +423,8 @@ class DashboardViewModel @Inject constructor(
                 )
             } catch (_: CancellationException) {
             } catch (e: Exception) {
-                _refreshStatus.value = "Error: ${e.message}"
+                // Status is cleared below, so report the failure via snackbar to keep it visible.
+                _snackbarMessage.tryEmit("Reprocess failed: ${e.message}")
             }
             withContext(NonCancellable) {
                 loadData()

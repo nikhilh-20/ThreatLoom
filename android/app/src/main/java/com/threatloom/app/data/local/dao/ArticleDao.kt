@@ -93,7 +93,7 @@ interface ArticleDao {
     suspend fun getUnscraped(limit: Int = 20): List<UnscrapedArticle>
 
     @Query("""
-        SELECT a.id, a.title, a.url, a.content_raw, s.name as source_name
+        SELECT a.id, a.title, a.url, s.name as source_name
         FROM articles a
         JOIN sources s ON a.source_id = s.id
         LEFT JOIN summaries sm ON sm.article_id = a.id
@@ -110,7 +110,8 @@ interface ArticleDao {
      * naturally becomes the cluster representative that is kept.
      */
     @Query("""
-        SELECT a.id, a.title, a.content_raw, a.published_date, a.fetched_date,
+        SELECT a.id, a.title, SUBSTR(a.content_raw, 1, :snippetChars) AS content_snippet,
+               a.published_date, a.fetched_date,
                LENGTH(a.content_raw) AS content_length
         FROM articles a
         LEFT JOIN summaries sm ON sm.article_id = a.id
@@ -119,7 +120,7 @@ interface ArticleDao {
         ORDER BY content_length DESC
         LIMIT :limit
     """)
-    suspend fun getDedupCandidates(limit: Int = 500): List<DedupCandidate>
+    suspend fun getDedupCandidates(limit: Int = 500, snippetChars: Int = 2000): List<DedupCandidate>
 
     @Query("UPDATE articles SET duplicate_of_id = :ofId WHERE id = :articleId")
     suspend fun setDuplicateOf(articleId: Long, ofId: Long)
@@ -164,6 +165,10 @@ interface ArticleDao {
     @Query("SELECT content_raw FROM articles WHERE id = :articleId")
     suspend fun getContentRaw(articleId: Long): String?
 
+    /** First [maxChars] characters only — a single huge body can exceed the 2MB CursorWindow. */
+    @Query("SELECT SUBSTR(content_raw, 1, :maxChars) FROM articles WHERE id = :articleId")
+    suspend fun getContentRawPrefix(articleId: Long, maxChars: Int): String?
+
     @Query("SELECT title FROM articles WHERE id = :articleId")
     suspend fun getTitle(articleId: Long): String?
 
@@ -189,12 +194,14 @@ interface ArticleDao {
 
 data class UnscrapedArticle(val id: Long, val url: String)
 data class IdUrlTuple(val id: Long, val url: String)
-data class UnsummarizedArticle(val id: Long, val title: String, val url: String, val content_raw: String, val source_name: String?)
+// content_raw is deliberately omitted: loading hundreds of article bodies in one cursor overflows
+// the 2MB CursorWindow (SQLiteBlobTooBigException). Fetch it per article via getContentRaw().
+data class UnsummarizedArticle(val id: Long, val title: String, val url: String, val source_name: String?)
 data class UnembeddedArticle(val id: Long, val title: String, val summary_text: String)
 data class DedupCandidate(
     val id: Long,
     val title: String,
-    val content_raw: String,
+    val content_snippet: String,
     val published_date: String?,
     val fetched_date: String?,
     val content_length: Int

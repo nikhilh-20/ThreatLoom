@@ -56,7 +56,7 @@ class DeduplicateArticlesUseCase @Inject constructor(
         val apiKey = settingsDataStore.openaiApiKey.first()
         if (apiKey.isBlank()) return 0
 
-        val candidates = articleDao.getDedupCandidates(CANDIDATE_LIMIT)
+        val candidates = articleDao.getDedupCandidates(CANDIDATE_LIMIT, CONTENT_SNIPPET)
         if (candidates.isEmpty()) return 0
 
         val threshold = settingsDataStore.dedupThreshold.first()
@@ -65,7 +65,7 @@ class DeduplicateArticlesUseCase @Inject constructor(
         val embedded = mutableListOf<Embedded>()
         try {
             for (chunk in candidates.chunked(EMBED_BATCH)) {
-                val texts = chunk.map { "${it.title}\n${it.content_raw.take(CONTENT_SNIPPET)}" }
+                val texts = chunk.map { "${it.title}\n${it.content_snippet}" }
                 val response = openAiApi.embeddings(EmbeddingRequest(model = EMBEDDING_MODEL, input = texts))
                 for ((cand, data) in chunk.zip(response.data)) {
                     val blob = embeddingMath.floatsToBlob(data.embedding)
