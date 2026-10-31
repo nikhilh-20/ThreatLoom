@@ -7,6 +7,7 @@ import com.threatloom.app.domain.model.LlmFeature
 import com.threatloom.app.domain.service.LlmService
 import com.threatloom.app.util.AppLogger
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 class CheckRelevanceUseCase @Inject constructor(
     private val llmService: LlmService,
@@ -63,7 +64,7 @@ Respond with a JSON object: {"relevant": [true, false, ...]} — one boolean per
                     jsonMode = true
                 ).content
 
-                val data = relevanceAdapter.fromJson(resultJson)
+                val data = relevanceAdapter.fromLlmJson(resultJson)
                 val batchResults = data?.relevant ?: List(batch.size) { true }
                 results.addAll(batchResults.take(batch.size))
                 // Pad if fewer results returned

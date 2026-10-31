@@ -1,5 +1,8 @@
 package com.threatloom.app.util
 
+import com.squareup.moshi.JsonAdapter
+import com.squareup.moshi.JsonEncodingException
+
 /**
  * Helpers for JSON produced by an LLM, which is usually valid but occasionally isn't in ways a
  * strict parser rejects.
@@ -69,4 +72,19 @@ object LlmJson {
         }
         return true
     }
+
+    /**
+     * Parses [json] strictly and, only if that fails with a [JsonEncodingException], once more
+     * after [repairInvalidEscapes]. Rethrows the original error if the repair changes nothing or
+     * the repaired text still doesn't parse for another reason. Well-formed input is unaffected.
+     */
+    fun <T> JsonAdapter<T>.fromLlmJson(json: String, onRepair: ((JsonEncodingException) -> Unit)? = null): T? =
+        try {
+            fromJson(json)
+        } catch (e: JsonEncodingException) {
+            val repaired = repairInvalidEscapes(json)
+            if (repaired == json) throw e
+            onRepair?.invoke(e)
+            fromJson(repaired)
+        }
 }

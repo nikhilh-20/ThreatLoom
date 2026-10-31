@@ -11,6 +11,7 @@ import com.threatloom.app.domain.model.SummarySection
 import com.threatloom.app.domain.service.LlmService
 import com.threatloom.app.util.AppLogger
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 /** Router decision for a single chat turn. */
 data class RetrievalPlan(
@@ -106,7 +107,7 @@ Field rules:
                 maxTokens = 300,
                 jsonMode = true
             )
-            val dto = adapter.fromJson(result.content)
+            val dto = adapter.fromLlmJson(result.content)
             if (dto == null) {
                 appLogger.e(TAG, "Router JSON parse returned null; content=\"${result.content.take(200)}\"")
                 return fallback

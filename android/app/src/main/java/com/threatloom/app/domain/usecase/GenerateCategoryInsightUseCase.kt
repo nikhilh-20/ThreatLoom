@@ -15,6 +15,7 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 class GenerateCategoryInsightUseCase @Inject constructor(
     private val categorizeArticlesUseCase: CategorizeArticlesUseCase,
@@ -119,7 +120,7 @@ Respond ONLY with valid JSON."""
                 )
                 costTracker.addTokens(llmResult.inputTokens, llmResult.outputTokens)
 
-                val result = resultAdapter.fromJson(llmResult.content) ?: return null
+                val result = resultAdapter.fromLlmJson(llmResult.content) ?: return null
 
                 categoryInsightRepository.upsert(cacheKey, result.trend, result.forecast, articles.size, currentHash, model)
                 return CategoryInsight(cacheKey, result.trend, result.forecast, articles.size, currentHash, model)

@@ -23,6 +23,7 @@ import java.security.MessageDigest
 import java.util.Calendar
 import java.util.TimeZone
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 class GenerateTrendAnalysisUseCase @Inject constructor(
     private val categorizeArticlesUseCase: CategorizeArticlesUseCase,
@@ -300,7 +301,7 @@ Respond ONLY with valid JSON."""
                 cacheSystemPrompt = true
             )
             costTracker.addTokens(llmResult.inputTokens, llmResult.outputTokens)
-            val result = moshi.adapter(Map::class.java).fromJson(llmResult.content)
+            val result = moshi.adapter(Map::class.java).fromLlmJson(llmResult.content)
             @Suppress("UNCHECKED_CAST")
             (result as? Map<String, Any>)?.get("trend") as? String
         } catch (e: CancellationException) {
@@ -345,7 +346,7 @@ Respond ONLY with valid JSON."""
             )
             costTracker.addTokens(llmResult.inputTokens, llmResult.outputTokens)
 
-            val result = resultAdapter.fromJson(llmResult.content) ?: return null
+            val result = resultAdapter.fromLlmJson(llmResult.content) ?: return null
             formatTrendResult(result)
         } catch (e: CancellationException) {
             throw e
@@ -392,7 +393,7 @@ Respond ONLY with valid JSON."""
             )
             costTracker.addTokens(llmResult.inputTokens, llmResult.outputTokens)
 
-            val result = resultAdapter.fromJson(llmResult.content) ?: return null
+            val result = resultAdapter.fromLlmJson(llmResult.content) ?: return null
             formatTrendResult(result)
         } catch (e: CancellationException) {
             throw e

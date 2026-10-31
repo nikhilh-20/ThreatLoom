@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 /**
  * Backfills tlc- catalogue tags onto articles that were already summarized before the catalogue
@@ -129,7 +130,7 @@ Respond ONLY with valid JSON: {"tlc_tags": [...]}"""
                 cacheSystemPrompt = true
             ).content
 
-            val result = taggingAdapter.fromJson(resultJson) ?: return false
+            val result = taggingAdapter.fromLlmJson(resultJson) ?: return false
             val validTlcTags = result.tlcTags.filter { it in TlcTaxonomy.allTags }
 
             val existingTagsJson = articleRepository.getArticleById(articleId)?.tags

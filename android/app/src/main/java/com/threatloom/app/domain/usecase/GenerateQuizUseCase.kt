@@ -10,6 +10,7 @@ import com.threatloom.app.domain.model.LlmFeature
 import com.threatloom.app.domain.service.CostTracker
 import com.threatloom.app.domain.service.LlmService
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 class GenerateQuizUseCase @Inject constructor(
     private val summaryRepository: SummaryRepository,
@@ -85,7 +86,7 @@ Respond ONLY with valid JSON."""
 
             val cost = costTracker.deltaCost(before, costTracker.getSnapshot(), model)
 
-            val result = quizResultAdapter.fromJson(resultJson)
+            val result = quizResultAdapter.fromLlmJson(resultJson)
                 ?: return Result.Error("Failed to parse quiz response")
 
             if (result.questions.isEmpty()) return Result.Error("No questions were generated")

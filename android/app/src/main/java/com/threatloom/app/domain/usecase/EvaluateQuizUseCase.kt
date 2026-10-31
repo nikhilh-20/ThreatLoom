@@ -10,6 +10,7 @@ import com.threatloom.app.domain.model.LlmFeature
 import com.threatloom.app.domain.service.CostTracker
 import com.threatloom.app.domain.service.LlmService
 import javax.inject.Inject
+import com.threatloom.app.util.LlmJson.fromLlmJson
 
 data class EvaluateResult(
     val evaluations: List<QuizEvaluationItem>,
@@ -61,7 +62,7 @@ Respond ONLY with valid JSON."""
             ).content
 
             val cost = costTracker.deltaCost(before, costTracker.getSnapshot(), model)
-            val evals = evalAdapter.fromJson(resultJson)?.evaluations
+            val evals = evalAdapter.fromLlmJson(resultJson)?.evaluations
                 ?: questions.map { QuizEvaluationItem("incorrect", "Could not evaluate.") }
 
             EvaluateResult(evals, cost, model)

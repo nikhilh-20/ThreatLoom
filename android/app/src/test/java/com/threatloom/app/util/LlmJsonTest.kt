@@ -2,6 +2,7 @@ package com.threatloom.app.util
 
 import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
+import com.threatloom.app.util.LlmJson.fromLlmJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -55,5 +56,24 @@ class LlmJsonTest {
     @Test
     fun danglingBackslashAtEndDoesNotThrow() {
         assertEquals("\"abc\\\\", LlmJson.repairInvalidEscapes("\"abc\\"))
+    }
+
+    @Test
+    fun fromLlmJsonRetriesOnlyAfterStrictParseFails() {
+        var repairs = 0
+        val ok = adapter.fromLlmJson("""{"a":"x"}""") { repairs++ } as Map<*, *>
+        assertEquals("x", ok["a"])
+        assertEquals(0, repairs)
+
+        val fixed = adapter.fromLlmJson("""{"a":"\.x"}""") { repairs++ } as Map<*, *>
+        assertEquals("\\.x", fixed["a"])
+        assertEquals(1, repairs)
+    }
+
+    @Test
+    fun fromLlmJsonRethrowsWhenRepairCannotHelp() {
+        // Broken for a reason other than escapes (unterminated string): no repair possible.
+        assertThrows(JsonEncodingException::class.java) { adapter.fromLlmJson("""{"a":"x""") }
+        assertThrows(Exception::class.java) { adapter.fromLlmJson("""{"a":"\.x""") }
     }
 }

@@ -1,6 +1,5 @@
 package com.threatloom.app.domain.usecase
 
-import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.threatloom.app.data.remote.dto.*
@@ -12,7 +11,7 @@ import com.threatloom.app.domain.model.TlcTaxonomy
 import com.threatloom.app.domain.service.CostTracker
 import com.threatloom.app.domain.service.LlmService
 import com.threatloom.app.util.AppLogger
-import com.threatloom.app.util.LlmJson
+import com.threatloom.app.util.LlmJson.fromLlmJson
 import com.threatloom.app.util.MarkdownComposer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -356,20 +355,6 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
     private val summaryAdapter = moshi.adapter(SummaryResult::class.java)
 
     /**
-     * Parses the model's JSON, retrying once with invalid backslash escapes repaired. Models
-     * occasionally emit `\.` or `C:\Windows` inside a string, which strict parsing rejects after
-     * the tokens have already been paid for.
-     */
-    private fun parseSummary(json: String): SummaryResult? = try {
-        summaryAdapter.fromJson(json)
-    } catch (e: JsonEncodingException) {
-        val repaired = LlmJson.repairInvalidEscapes(json)
-        if (repaired == json) throw e
-        appLogger.w(TAG, "Summary JSON had invalid escapes (${e.message}); retrying with repaired text")
-        summaryAdapter.fromJson(repaired)
-    }
-
-    /**
      * Summarizes all unsummarized articles in parallel with the given concurrency.
      * Returns total number of articles processed.
      */
@@ -472,7 +457,9 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
                     cacheSystemPrompt = true
                 ).content
 
-                val result = parseSummary(resultJson) ?: return false
+                val result = summaryAdapter.fromLlmJson(resultJson) { e ->
+                    appLogger.w(TAG, "Summary JSON had invalid escapes (${e.message}); retrying with repaired text")
+                } ?: return false
                 val summaryMd = markdownComposer.compose(result)
                 // Kaido's Blog has its own fixed category — override the LLM's tags so
                 // these articles never get classified into malware/vulnerability/etc.
