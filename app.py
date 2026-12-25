@@ -7,7 +7,7 @@ import threading
 
 from flask import Flask, jsonify, render_template, request
 
-from config import load_config, save_config
+from config import DEFAULT_ANTHROPIC_MODEL, load_config, save_config
 from cost_tracker import cost_tracker, _lookup_pricing
 from database import (
     _compute_category_hash,
@@ -634,7 +634,7 @@ def api_test_anthropic_key():
 
         client = anthropic.Anthropic(api_key=api_key)
         client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=DEFAULT_ANTHROPIC_MODEL,
             max_tokens=10,
             messages=[{"role": "user", "content": "Hi"}],
         )

@@ -10,9 +10,9 @@ _PRICING = {
     "gpt-5-mini":    (0.25, 0.025,  2.00),
     "gpt-5.4-nano":  (0.20, 0.020,  1.25),
 
-    # Anthropic — Claude 4.x
-    "claude-haiku":  (1.00, 0.10,   5.00),   # Haiku 4.5
-    "claude-sonnet": (3.00, 0.30,  15.00),   # Sonnet 4.6
+    # Anthropic
+    "claude-haiku":  (0.10, 0.01,   0.50),   # Haiku 5.5, prompts up to 100K tokens
+    "claude-sonnet": (2.00, 0.10,  10.00),   # Sonnet 5.6
 }
 
 
@@ -86,16 +86,16 @@ class CostTracker:
     def estimate_summarization_cost(article_count, model):
         """Estimate cost for summarizing a batch of articles with prompt caching.
 
-        The expanded SUMMARY_PROMPT (~4,500 tokens) is written to cache on the
+        The expanded SUMMARY_PROMPT (~13,000 tokens) is written to cache on the
         first article and read from cache on all subsequent articles in the batch.
         """
         if article_count == 0:
             return 0.0
         inp_price, cache_read_price, out_price = _lookup_pricing(model)
         cache_write_price = inp_price * 1.25
-        system_tokens = 4500   # expanded SUMMARY_PROMPT with MITRE reference
-        user_tokens   = 3000   # typical article content
-        out_tokens    = 500    # typical summary output
+        system_tokens = 13000  # expanded SUMMARY_PROMPT with MITRE reference
+        user_tokens   = 2200   # typical article content
+        out_tokens    = 3000   # typical summary output
 
         first = (system_tokens * cache_write_price
                  + user_tokens * inp_price

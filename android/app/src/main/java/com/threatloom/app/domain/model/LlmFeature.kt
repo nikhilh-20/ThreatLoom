@@ -22,5 +22,15 @@ enum class LlmFeature(val displayName: String) {
 
     // Lightweight classification-only pass that backfills tlc- catalogue tags onto already-
     // summarized articles, reusing existing summary_text instead of re-extracting from scratch.
-    TLC_TAGGING("TLC Tagging")
+    TLC_TAGGING("TLC Tagging");
+
+    /**
+     * Claude effort level. Extraction and classification run at "low": at "medium" Haiku 5.5
+     * sometimes thinks for thousands of tokens on a long article, for little extra coverage.
+     */
+    val anthropicEffort: String
+        get() = when (this) {
+            SUMMARIZATION, RELEVANCE_CHECK, CHAT_ROUTER, TLC_TAGGING -> "low"
+            else -> "medium"
+        }
 }

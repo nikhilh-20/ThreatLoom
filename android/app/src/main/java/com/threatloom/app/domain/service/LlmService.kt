@@ -31,6 +31,7 @@ class LlmService @Inject constructor(
     companion object {
         // Anthropic's web_search tool enforces this as a hard per-request cap (max_uses).
         private const val WEB_SEARCH_MAX_USES = 5
+        private const val THINKING_HEADROOM_TOKENS = 4000
     }
 
     suspend fun chatCompletion(
@@ -77,7 +78,7 @@ class LlmService @Inject constructor(
     ): LlmResult {
         val provider = resolveProvider(feature)
         return if (provider == "anthropic") {
-            callAnthropic(feature, systemPrompt, messages, temperature, maxTokens, jsonMode, cacheSystemPrompt, enableWebSearch)
+            callAnthropic(feature, systemPrompt, messages, maxTokens, jsonMode, cacheSystemPrompt, enableWebSearch)
         } else if (enableWebSearch) {
             callOpenAiResponses(feature, systemPrompt, messages, temperature, maxTokens)
         } else {
@@ -163,7 +164,6 @@ class LlmService @Inject constructor(
         feature: LlmFeature,
         systemPrompt: String?,
         messages: List<ChatMessageDto>,
-        temperature: Float,
         maxTokens: Int,
         jsonMode: Boolean,
         cacheSystemPrompt: Boolean,
@@ -217,16 +217,21 @@ class LlmService @Inject constructor(
 
         val mergedMessages = mergeConsecutiveMessages(nonSystemMessages)
 
+        // Current Claude models reject temperature; effort is the control instead. Thinking counts
+        // toward max_tokens and their tokenizer yields ~30% more tokens, so pad the caller's cap.
         val response = anthropicApi.createMessage(
             AnthropicRequest(
                 model = model,
-                maxTokens = maxTokens,
+                maxTokens = maxTokens * 2 + THINKING_HEADROOM_TOKENS,
                 system = systemBlocks,
                 messages = mergedMessages,
-                temperature = temperature,
+                outputConfig = AnthropicOutputConfig(feature.anthropicEffort),
                 tools = if (enableWebSearch) listOf(AnthropicTool(maxUses = WEB_SEARCH_MAX_USES)) else null
             )
         )
+        if (response.stop_reason == "refusal") {
+            throw IllegalStateException("Claude's safety filter declined this request")
+        }
         var content = response.content.filter { it.type == "text" }.mapNotNull { it.text }.joinToString("\n")
         if (content.isBlank()) throw IllegalStateException("No response from Anthropic")
         if (jsonMode) content = stripCodeFences(content)

@@ -2,9 +2,12 @@
 
 import logging
 
-from config import load_config
+from config import DEFAULT_ANTHROPIC_MODEL, load_config
 
 logger = logging.getLogger(__name__)
+
+# Room for Claude's thinking, which counts toward max_tokens.
+THINKING_HEADROOM_TOKENS = 4000
 
 
 def has_api_key():
@@ -21,18 +24,18 @@ def get_model_name():
     config = load_config()
     provider = config.get("llm_provider", "openai")
     if provider == "anthropic":
-        return config.get("anthropic_model", "claude-haiku-4-5-20251001")
+        return config.get("anthropic_model", DEFAULT_ANTHROPIC_MODEL)
     return config.get("openai_model", "gpt-5.4-nano")
 
 
 def call_llm(system_prompt, messages, temperature=0.3, max_tokens=2000,
-             json_mode=False, system_blocks=None):
+             json_mode=False, system_blocks=None, effort="medium"):
     """Make an LLM API call using the configured provider.
 
     Args:
         system_prompt: System instruction string, or None.
         messages: List of {"role": ..., "content": ...} dicts (user/assistant).
-        temperature: Sampling temperature.
+        temperature: Sampling temperature (OpenAI only; current Claude models reject it).
         max_tokens: Maximum output tokens.
         json_mode: If True, instruct the model to respond with valid JSON only.
         system_blocks: Optional list of pre-structured Anthropic content blocks
@@ -40,6 +43,8 @@ def call_llm(system_prompt, messages, temperature=0.3, max_tokens=2000,
             is ignored for Anthropic calls. For OpenAI, the text of each block is
             joined and used as the system message. Each block must follow the form:
             {"type": "text", "text": "...", "cache_control": {...}}
+        effort: Claude effort level, "low" to "max" (Anthropic only). Use "low" for
+            extraction and classification.
 
     Returns:
         5-tuple of (content_string, input_tokens, output_tokens,
@@ -53,8 +58,8 @@ def call_llm(system_prompt, messages, temperature=0.3, max_tokens=2000,
     config = load_config()
     provider = config.get("llm_provider", "openai")
     if provider == "anthropic":
-        return _call_anthropic(system_prompt, messages, temperature, max_tokens,
-                               json_mode, config, system_blocks=system_blocks)
+        return _call_anthropic(system_prompt, messages, max_tokens, json_mode, config,
+                               system_blocks=system_blocks, effort=effort)
     return _call_openai(system_prompt, messages, temperature, max_tokens,
                         json_mode, config, system_blocks=system_blocks)
 
@@ -119,13 +124,13 @@ def _call_openai(system_prompt, messages, temperature, max_tokens, json_mode,
     return content, input_tokens, output_tokens, 0, cached_tokens
 
 
-def _call_anthropic(system_prompt, messages, temperature, max_tokens, json_mode,
-                    config, system_blocks=None):
+def _call_anthropic(system_prompt, messages, max_tokens, json_mode,
+                    config, system_blocks=None, effort="medium"):
     import time
     import anthropic
 
     api_key = config.get("anthropic_api_key", "").strip()
-    model = config.get("anthropic_model", "claude-haiku-4-5-20251001")
+    model = config.get("anthropic_model", DEFAULT_ANTHROPIC_MODEL)
     client = anthropic.Anthropic(api_key=api_key)
 
     # Separate system-role messages from user/assistant messages.
@@ -151,11 +156,13 @@ def _call_anthropic(system_prompt, messages, temperature, max_tokens, json_mode,
     # Anthropic requires alternating roles; merge consecutive same-role messages.
     merged = _merge_consecutive(non_system)
 
+    # Thinking counts toward max_tokens and the current tokenizer yields ~30% more
+    # tokens for the same text, so pad the caller's cap.
     kwargs = {
         "model": model,
-        "max_tokens": max_tokens,
+        "max_tokens": max_tokens * 2 + THINKING_HEADROOM_TOKENS,
         "messages": merged,
-        "temperature": temperature,
+        "output_config": {"effort": effort},
     }
 
     # Build the system field.
@@ -183,7 +190,11 @@ def _call_anthropic(system_prompt, messages, temperature, max_tokens, json_mode,
     retry_delay = 10  # seconds; doubles each attempt, capped at 120 s
     for attempt in range(4):
         try:
-            resp = client.messages.create(**kwargs)
+            # Streamed because the SDK refuses non-streaming calls with a large max_tokens.
+            with client.messages.stream(**kwargs) as stream:
+                resp = stream.get_final_message()
+            if resp.stop_reason == "refusal":
+                raise RuntimeError("Claude's safety filter declined this request")
             content = next((b.text for b in resp.content if b.type == "text"), "")
             if json_mode and content:
                 content = _strip_code_fences(content)

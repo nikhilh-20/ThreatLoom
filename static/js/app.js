@@ -1215,7 +1215,7 @@ function saveSettings() {
         openai_api_key: effectiveOpenAiKey,
         openai_model: model ? model.value : 'gpt-5.4-nano',
         anthropic_api_key: anthropicKey ? anthropicKey.value : '',
-        anthropic_model: anthropicModel ? anthropicModel.value : 'claude-haiku-4-5-20251001',
+        anthropic_model: anthropicModel ? anthropicModel.value : 'claude-haiku-5-5',
         malpedia_api_key: malpediaKey ? malpediaKey.value : '',
         fetch_interval_minutes: interval ? parseInt(interval.value) : 30,
         feeds: feeds,

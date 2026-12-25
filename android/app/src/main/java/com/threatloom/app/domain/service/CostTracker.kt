@@ -71,9 +71,9 @@ class CostTracker @Inject constructor() {
         val cacheWritePrice = inputPrice * 1.25
         // The large summary system prompt is written to cache on the first article
         // and read from cache on every subsequent article in the batch.
-        val systemTokens = 4500.0   // expanded SUMMARY_PROMPT with extraction example
-        val userTokens = 3000.0     // typical article content
-        val outTokens = 500.0       // typical summary output
+        val systemTokens = 13000.0  // SUMMARY_PROMPT with extraction example and tlc- catalogue
+        val userTokens = 2200.0     // typical article content
+        val outTokens = 3000.0      // typical summary output
         val first = (systemTokens * cacheWritePrice
                 + userTokens * inputPrice
                 + outTokens * outputPrice) / 1_000_000.0
@@ -90,9 +90,9 @@ class CostTracker @Inject constructor() {
         // Much smaller than full summarization: the classification prompt + taxonomy block on
         // the system side, one article's already-composed summary_text as user input, and a
         // short tag list back.
-        val systemTokens = 2200.0
-        val userTokens = 800.0
-        val outTokens = 80.0
+        val systemTokens = 7000.0
+        val userTokens = 1600.0
+        val outTokens = 120.0
         val first = (systemTokens * cacheWritePrice
                 + userTokens * inputPrice
                 + outTokens * outputPrice) / 1_000_000.0
@@ -159,8 +159,8 @@ class CostTracker @Inject constructor() {
             "gpt-5.4-nano" in m -> Triple(0.20, 0.020, 1.25)
             "gpt-5.6" in m -> Triple(5.00, 0.50, 30.00)
             "gpt-5.5" in m -> Triple(5.00, 0.50, 30.00)
-            "claude-haiku" in m -> Triple(1.00, 0.10, 5.00)
-            "claude-sonnet" in m -> Triple(3.00, 0.30, 15.00)
+            "claude-haiku" in m -> Triple(0.10, 0.01, 0.50)  // Haiku 5.5, prompts up to 100K tokens
+            "claude-sonnet" in m -> Triple(2.00, 0.10, 10.00)  // Sonnet 5.6
             else -> Triple(1.00, 0.10, 3.00)
         }
     }

@@ -729,7 +729,7 @@ Save configuration settings.
   "openai_api_key": "sk-proj-...",
   "openai_model": "gpt-5.4-nano",
   "anthropic_api_key": "",
-  "anthropic_model": "claude-haiku-4-5-20251001",
+  "anthropic_model": "claude-haiku-5-5",
   "malpedia_api_key": "",
   "fetch_interval_minutes": 30,
   "feeds": [

@@ -372,6 +372,7 @@ def check_relevance(titles):
                 temperature=0,
                 max_tokens=300,
                 json_mode=True,
+                effort="low",
             )
             cost_tracker.add_tokens(it, ot, cc, cr)
             data = json.loads(content)
@@ -481,6 +482,7 @@ def summarize_article(title, content):
                 temperature=0.3,
                 max_tokens=12000,
                 json_mode=True,
+                effort="low",
             )
             cost_tracker.add_tokens(it, ot, cc, cr)
             result = json.loads(content_str)

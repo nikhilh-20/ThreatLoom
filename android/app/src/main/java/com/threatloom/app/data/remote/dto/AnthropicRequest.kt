@@ -19,9 +19,13 @@ data class AnthropicRequest(
     @Json(name = "max_tokens") val maxTokens: Int = 2000,
     val system: List<AnthropicSystemBlock>? = null,
     val messages: List<AnthropicMessageDto>,
-    val temperature: Float = 0.3f,
+    @Json(name = "output_config") val outputConfig: AnthropicOutputConfig? = null,
     val tools: List<AnthropicTool>? = null
 )
+
+/** [effort] steers how much the model thinks: "low", "medium", "high", "xhigh" or "max". */
+@JsonClass(generateAdapter = true)
+data class AnthropicOutputConfig(val effort: String)
 
 @JsonClass(generateAdapter = true)
 data class AnthropicMessageDto(

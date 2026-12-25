@@ -111,7 +111,7 @@ On first run, a `data/config.json` file is created with defaults from `config.js
   "openai_api_key": "",
   "openai_model": "gpt-5.4-nano",
   "anthropic_api_key": "",
-  "anthropic_model": "claude-haiku-4-5-20251001",
+  "anthropic_model": "claude-haiku-5-5",
   "llm_provider": "openai",
   "fetch_interval_minutes": 30,
   "malpedia_api_key": "",
@@ -182,8 +182,8 @@ All feeds are enabled by default. Disable any by setting `"enabled": false` in `
 
 | Model | Best for |
 |---|---|
-| `claude-haiku-4-5-20251001` | Daily use — fast, cost-effective (default) |
-| `claude-sonnet-4-6` | Higher quality summaries and insights |
+| `claude-haiku-5-5` | Daily use — fast, cost-effective (default) |
+| `claude-sonnet-5-6` | Higher quality summaries and insights |
 
 Embeddings always use `text-embedding-3-small` (1536 dimensions) regardless of provider.
 
@@ -371,7 +371,7 @@ mkdocs gh-deploy
 | Web framework | Flask |
 | Feed parsing | feedparser (with socket timeout protection) |
 | Content extraction | trafilatura |
-| AI / LLM | OpenAI (GPT-4.1-mini/5-mini, text-embedding-3-small), Anthropic (Claude Haiku/Sonnet/Opus 4.x) |
+| AI / LLM | OpenAI (GPT-4.1-mini/5-mini, text-embedding-3-small), Anthropic (Claude Haiku 5.5 / Sonnet 5.6) |
 | LLM Optimization | Prompt caching with cost breakdown (input, cache write, cache read, output) |
 | Scheduling | APScheduler |
 | Database | SQLite (WAL mode) |

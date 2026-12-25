@@ -1,6 +1,7 @@
 package com.threatloom.app.domain.usecase
 
 import com.squareup.moshi.JsonDataException
+import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.threatloom.app.data.remote.dto.*
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import retrofit2.HttpException
+import java.io.EOFException
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -512,6 +514,9 @@ The article to analyze is provided in the <article> element. Respond ONLY with v
                     onRateLimited?.invoke()
                     delay(waitMs)
                     retryDelayMs = minOf(retryDelayMs * 2, 120_000L)
+                } else if (attempt == 1 && (e is JsonEncodingException || e is JsonDataException || e is EOFException)) {
+                    // Occasional malformed JSON; a fresh response almost always parses.
+                    appLogger.w(TAG, "Malformed summary for article $id, retrying once")
                 } else {
                     appLogger.e(TAG, "Failed to summarize article $id: ${e.message}")
                     return false

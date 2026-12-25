@@ -27,12 +27,25 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 CONFIG_EXAMPLE_PATH = os.path.join(DATA_DIR, "config.json.example")
 
 
+DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5"
+
+
 def _load_example_feeds():
     """Return the feeds list from ``config.json.example``, or [] if missing."""
     if not os.path.exists(CONFIG_EXAMPLE_PATH):
         return []
     with open(CONFIG_EXAMPLE_PATH, "r", encoding="utf-8") as f:
         return json.load(f).get("feeds", [])
+
+
+def upgrade_anthropic_model(model):
+    """Map a Claude 3.x/4.x Haiku or Sonnet ID saved by an older version to its replacement."""
+    if model.startswith(("claude-3", "claude-haiku-4", "claude-sonnet-4")):
+        if "haiku" in model:
+            return DEFAULT_ANTHROPIC_MODEL
+        if "sonnet" in model:
+            return "claude-sonnet-5-6"
+    return model
 
 
 def get_default_config():
@@ -50,7 +63,7 @@ def get_default_config():
         "openai_api_key": "",
         "openai_model": "gpt-5.4-nano",
         "anthropic_api_key": "",
-        "anthropic_model": "claude-haiku-4-5-20251001",
+        "anthropic_model": DEFAULT_ANTHROPIC_MODEL,
         "malpedia_api_key": "",
         "fetch_interval_minutes": 30,
         "feeds": _load_example_feeds(),
@@ -103,6 +116,11 @@ def load_config():
             if key != "feeds" and key not in config:
                 config[key] = value
                 dirty = True
+
+        upgraded = upgrade_anthropic_model(config["anthropic_model"])
+        if upgraded != config["anthropic_model"]:
+            config["anthropic_model"] = upgraded
+            dirty = True
 
         if dirty:
             save_config(config)

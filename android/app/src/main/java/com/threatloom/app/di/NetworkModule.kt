@@ -53,7 +53,7 @@ object NetworkModule {
             .addInterceptor(AnthropicInterceptor(settingsDataStore))
             .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
             .connectTimeout(60, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(300, TimeUnit.SECONDS) // non-streaming: covers the whole generation, thinking included
             .writeTimeout(60, TimeUnit.SECONDS)
             .build()
     }

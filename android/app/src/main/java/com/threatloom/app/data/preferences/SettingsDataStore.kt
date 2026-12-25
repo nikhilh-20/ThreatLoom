@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.threatloom.app.domain.model.LlmFeature
+import com.threatloom.app.domain.model.LlmModelCatalog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -79,7 +80,9 @@ class SettingsDataStore @Inject constructor(
     val parallelRequests: Flow<Int> = context.dataStore.data.map { it[PARALLEL_REQUESTS] ?: 5 }
     val llmProvider: Flow<String> = context.dataStore.data.map { it[LLM_PROVIDER] ?: "openai" }
     val anthropicApiKey: Flow<String> = context.dataStore.data.map { it[ANTHROPIC_API_KEY] ?: "" }
-    val anthropicModel: Flow<String> = context.dataStore.data.map { it[ANTHROPIC_MODEL] ?: "claude-haiku-4-5-20251001" }
+    val anthropicModel: Flow<String> = context.dataStore.data.map {
+        LlmModelCatalog.upgradeAnthropicModel(it[ANTHROPIC_MODEL] ?: LlmModelCatalog.DEFAULT_ANTHROPIC_MODEL)
+    }
     val backendUrl: Flow<String> = context.dataStore.data.map { it[BACKEND_URL] ?: "" }
     val reportToken: Flow<String> = context.dataStore.data.map { it[REPORT_TOKEN] ?: "" }
     val globalQuizBestScore: Flow<Int> = context.dataStore.data.map { it[GLOBAL_QUIZ_BEST_SCORE] ?: 0 }
@@ -104,7 +107,7 @@ class SettingsDataStore @Inject constructor(
         context.dataStore.data.map { it[overrideKeysFor(feature).first] ?: "" }
 
     fun featureModel(feature: LlmFeature): Flow<String> =
-        context.dataStore.data.map { it[overrideKeysFor(feature).second] ?: "" }
+        context.dataStore.data.map { LlmModelCatalog.upgradeAnthropicModel(it[overrideKeysFor(feature).second] ?: "") }
 
     suspend fun setFeatureProvider(feature: LlmFeature, value: String) {
         context.dataStore.edit { it[overrideKeysFor(feature).first] = value }

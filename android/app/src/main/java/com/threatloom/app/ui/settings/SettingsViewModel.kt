@@ -7,6 +7,7 @@ import com.threatloom.app.data.local.ThreatLoomDatabase
 import com.threatloom.app.data.preferences.SettingsDataStore
 import com.threatloom.app.data.repository.ArticleRepository
 import com.threatloom.app.data.repository.SourceRepository
+import com.threatloom.app.domain.model.LlmModelCatalog
 import com.threatloom.app.domain.model.Source
 import com.threatloom.app.domain.usecase.FetchKaidoBlogUseCase
 import com.threatloom.app.util.AppEvent
@@ -35,7 +36,7 @@ class SettingsViewModel @Inject constructor(
     val parallelRequests = settingsDataStore.parallelRequests.stateIn(viewModelScope, SharingStarted.Lazily, 5)
     val llmProvider = settingsDataStore.llmProvider.stateIn(viewModelScope, SharingStarted.Lazily, "openai")
     val anthropicApiKey = settingsDataStore.anthropicApiKey.stateIn(viewModelScope, SharingStarted.Lazily, "")
-    val anthropicModel = settingsDataStore.anthropicModel.stateIn(viewModelScope, SharingStarted.Lazily, "claude-3-5-haiku-20241022")
+    val anthropicModel = settingsDataStore.anthropicModel.stateIn(viewModelScope, SharingStarted.Lazily, LlmModelCatalog.DEFAULT_ANTHROPIC_MODEL)
     val backendUrl = settingsDataStore.backendUrl.stateIn(viewModelScope, SharingStarted.Lazily, "")
     val reportToken = settingsDataStore.reportToken.stateIn(viewModelScope, SharingStarted.Lazily, "")
     val dedupEnabled = settingsDataStore.dedupEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)

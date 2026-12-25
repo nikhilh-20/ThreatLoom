@@ -11,7 +11,7 @@ On first run, `data/config.json` is created with default values:
   "openai_api_key": "",
   "openai_model": "gpt-5.4-nano",
   "anthropic_api_key": "",
-  "anthropic_model": "claude-haiku-4-5-20251001",
+  "anthropic_model": "claude-haiku-5-5",
   "llm_provider": "openai",
   "fetch_interval_minutes": 30,
   "malpedia_api_key": "",
@@ -53,17 +53,17 @@ On first run, `data/config.json` is created with default values:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `anthropic_api_key` | string | `""` | Your Anthropic API key. Used for summarization and insights when `llm_provider` is `"anthropic"`. |
-| `anthropic_model` | string | `"claude-haiku-4-5-20251001"` | Anthropic model used for summarization and insights. |
+| `anthropic_model` | string | `"claude-haiku-5-5"` | Anthropic model used for summarization and insights. |
 
 #### Anthropic Model Options
 
 | Model | Speed | Cost | Quality | Best For |
 |---|---|---|---|---|
-| `claude-haiku-4-5-20251001` | Fast | Low | Good | Daily use, high-volume processing |
-| `claude-sonnet-4-6` | Medium | Medium | Excellent | Higher quality summaries and insights |
+| `claude-haiku-5-5` | Fast | Low | Good | Daily use, high-volume processing |
+| `claude-sonnet-5-6` | Medium | Medium | Excellent | Higher quality summaries and insights |
 
 !!! tip "Recommendation"
-    Start with `gpt-5.4-nano` (OpenAI) or `claude-haiku-4-5-20251001` (Anthropic) for the best balance of speed and cost. Switch to a larger model if you need higher-quality trend analysis and attack flow generation.
+    Start with `gpt-5.4-nano` (OpenAI) or `claude-haiku-5-5` (Anthropic) for the best balance of speed and cost. Switch to a larger model if you need higher-quality trend analysis and attack flow generation.
 
 !!! info "Embeddings"
     The embedding model is fixed at `text-embedding-3-small` (1536 dimensions) and always uses OpenAI, regardless of the active `llm_provider`. An OpenAI API key is required even when using Anthropic for summarization.
