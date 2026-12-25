@@ -190,6 +190,17 @@ interface ArticleDao {
         LIMIT :limit
     """)
     suspend fun getUnembedded(limit: Int = 50): List<UnembeddedArticle>
+
+    /** Size of the backlog [getUnembedded] works through. */
+    @Query("""
+        SELECT COUNT(*) FROM articles a
+        JOIN summaries sm ON sm.article_id = a.id
+        LEFT JOIN article_embeddings ae ON ae.article_id = a.id
+        WHERE ae.article_id IS NULL
+          AND sm.summary_text IS NOT NULL AND sm.summary_text != ''
+          AND sm.model_used != 'failed'
+    """)
+    suspend fun countUnembedded(): Int
 }
 
 data class UnscrapedArticle(val id: Long, val url: String)

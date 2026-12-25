@@ -597,7 +597,8 @@ def get_stats():
     Returns:
         A dict with keys ``total_articles``, ``total_sources``,
         ``total_summaries``, ``articles_last_24h``, ``unsummarized``,
-        and ``scrape_failed``.
+        ``scrape_failed``, ``failed_summaries``, ``total_embedded``, and
+        ``unembedded``.
     """
     conn = get_connection()
     total_articles = conn.execute("SELECT COUNT(*) as c FROM articles").fetchone()["c"]
@@ -617,6 +618,7 @@ def get_stats():
         "WHERE (sm.model_used = 'failed' OR sm.summary_text IS NULL OR sm.summary_text = '') "
         "AND a.content_raw IS NOT NULL AND a.content_raw != ''"
     ).fetchone()["c"]
+    embedding_stats = get_embedding_stats()
     return {
         "total_articles": total_articles,
         "total_sources": total_sources,
@@ -625,6 +627,8 @@ def get_stats():
         "unsummarized": unsummarized,
         "scrape_failed": scrape_failed,
         "failed_summaries": failed_summaries,
+        "total_embedded": embedding_stats["total_embedded"],
+        "unembedded": embedding_stats["total_summarized"] - embedding_stats["total_embedded"],
     }
 
 

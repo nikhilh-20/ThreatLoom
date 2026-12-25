@@ -155,7 +155,8 @@ Guidelines for in-scope questions:
                 TAG,
                 "LLM done: model=$model, in=${result.inputTokens}, out=${result.outputTokens}, cacheWrite=${result.cacheWriteTokens}, cacheRead=${result.cacheReadTokens}, webSearch=${result.webSearchCalls}, truncated=${result.truncated}"
             )
-            val msg = ChatMessage("assistant", result.content, working.map { it.article }, model, webSearchCount = result.webSearchCalls, isTruncated = result.truncated)
+            val answer = if (plan.needsRetrieval) semanticSearchUseCase.flagIfUnavailable(result.content) else result.content
+            val msg = ChatMessage("assistant", answer, working.map { it.article }, model, webSearchCount = result.webSearchCalls, isTruncated = result.truncated)
             RagChatResult(msg, working)
         } catch (e: Exception) {
             appLogger.e(TAG, "LLM call failed: ${e.message}")

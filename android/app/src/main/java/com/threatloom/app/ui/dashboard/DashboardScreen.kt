@@ -243,6 +243,8 @@ fun DashboardScreen(
                         isResummarizingUnsummarized = isReSummarizing,
                         onBackfillTlcTags = if (stats.missingTlcTags > 0) viewModel::backfillTlcTags else null,
                         isBackfillingTlcTags = isBackfillingTlcTags,
+                        onEmbed = if (stats.unembedded > 0) viewModel::embedArticles else null,
+                        isEmbedding = isEmbedding,
                         isBusy = isRefreshing || isEmbedding
                     )
                 }

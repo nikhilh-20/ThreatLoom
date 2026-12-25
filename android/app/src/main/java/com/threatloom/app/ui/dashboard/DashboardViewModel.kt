@@ -348,11 +348,12 @@ class DashboardViewModel @Inject constructor(
                 loadData()
                 _refreshStatus.value = when {
                     aborted -> "Embedding aborted"
+                    embedArticlesUseCase.lastError != null -> "Embedding failed: ${embedArticlesUseCase.lastError}"
                     totalEmbedded > 0 -> "Indexed $totalEmbedded articles"
                     else -> "Nothing new to index"
                 }
                 _isEmbedding.value = false
-                delay(if (aborted) 3000L else 5000L)
+                delay(if (aborted) 3000L else 8000L)
                 _refreshStatus.value = null
             }
         }
@@ -401,6 +402,7 @@ class DashboardViewModel @Inject constructor(
         totalSummaries = summaryRepository.countAll(),
         articlesLast24h = articleRepository.countLast24h(),
         totalEmbedded = embeddingRepository.countAll(),
+        unembedded = articleRepository.countUnembedded(),
         scrapeFailed = articleRepository.countScrapeFailed(),
         unsummarized = articleRepository.countUnsummarized(),
         summaryFailed = summaryRepository.countFailed(),

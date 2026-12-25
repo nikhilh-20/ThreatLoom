@@ -32,6 +32,7 @@ async function loadStats() {
         if (el('stat-articles')) el('stat-articles').textContent = data.total_articles;
         if (el('stat-sources')) el('stat-sources').textContent = data.total_sources;
         if (el('stat-summaries')) el('stat-summaries').textContent = data.total_summaries;
+        if (el('stat-embeddings')) el('stat-embeddings').textContent = data.total_embedded;
 
         const setConditional = (itemId, valueId, val) => {
             const item = el(itemId);
@@ -41,6 +42,7 @@ async function loadStats() {
             item.style.display = val > 0 ? 'flex' : 'none';
         };
         setConditional('stat-item-unsummarized', 'stat-unsummarized', data.unsummarized ?? 0);
+        setConditional('stat-item-unembedded', 'stat-unembedded', data.unembedded ?? 0);
         setConditional('stat-item-scrape-failed', 'stat-scrape-failed', data.scrape_failed ?? 0);
         setConditional('stat-item-failed-summaries', 'stat-failed-summaries', data.failed_summaries ?? 0);
 

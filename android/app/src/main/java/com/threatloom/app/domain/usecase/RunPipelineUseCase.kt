@@ -154,7 +154,7 @@ class RunPipelineUseCase @Inject constructor(
 
         // Embed — batch loop until all unembedded articles are processed.
         // Runs unconditionally so previously-summarized articles are also indexed.
-        // EmbedArticlesUseCase returns 0 silently when no OpenAI key is configured.
+        // EmbedArticlesUseCase returns 0 when no OpenAI key is configured.
         var totalEmbedded = 0
         onProgress?.invoke(PipelineProgress("embed", "Generating embeddings…"))
         var batch: Int
@@ -178,6 +178,10 @@ class RunPipelineUseCase @Inject constructor(
             if (totalEmbedded > 0) {
                 if (isNotEmpty()) append(", ")
                 append("$totalEmbedded indexed")
+            }
+            embedArticlesUseCase.lastError?.takeIf { it != EmbedArticlesUseCase.NO_API_KEY }?.let {
+                if (isNotEmpty()) append(", ")
+                append("embedding failed: $it")
             }
             if (isEmpty()) append(if (summarizationSkipped) "summarization skipped" else "no new articles since $cutoffDisplay")
         }

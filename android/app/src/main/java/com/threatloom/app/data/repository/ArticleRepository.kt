@@ -71,6 +71,7 @@ class ArticleRepository @Inject constructor(
     suspend fun getUnscraped(limit: Int = 20) = articleDao.getUnscraped(limit)
     suspend fun getUnsummarized(limit: Int = 10) = articleDao.getUnsummarized(limit)
     suspend fun getUnembedded(limit: Int = 50) = articleDao.getUnembedded(limit)
+    suspend fun countUnembedded() = articleDao.countUnembedded()
 
     suspend fun countAll() = articleDao.countAll()
     suspend fun countUnscraped() = articleDao.countUnscraped()

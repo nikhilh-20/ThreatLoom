@@ -12,6 +12,7 @@ import com.threatloom.app.data.remote.dto.EmbeddingRequest
 import com.threatloom.app.util.AppLogger
 import com.threatloom.app.util.DateUtils
 import com.threatloom.app.util.EmbeddingMath
+import com.threatloom.app.util.OpenAiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -83,7 +84,7 @@ class DeduplicateArticlesUseCase @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            appLogger.e(TAG, "Dedup embedding failed, skipping deduplication: ${e.message}")
+            appLogger.e(TAG, "Dedup embedding failed, skipping deduplication: ${OpenAiError.describe(e)}")
             return 0
         }
 

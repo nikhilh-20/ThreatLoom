@@ -44,6 +44,14 @@
                     <span class="stat-label">Summaries</span>
                     <span class="stat-value" id="stat-summaries">--</span>
                 </div>
+                <div class="stat-item">
+                    <span class="stat-label">Embeddings</span>
+                    <span class="stat-value" id="stat-embeddings">--</span>
+                </div>
+                <div class="stat-item" id="stat-item-unembedded" style="display:none" title="Summarized articles missing from semantic search. If this keeps growing, check the OpenAI key and quota.">
+                    <span class="stat-label">Not embedded</span>
+                    <span class="stat-value" id="stat-unembedded"></span>
+                </div>
                 <div class="stat-item stat-item-clickable" id="stat-item-unsummarized" style="display:none;cursor:pointer" onclick="openFailureModal('unsummarized', 'Unsummarized Articles')">
                     <span class="stat-label">Unsummarized</span>
                     <span class="stat-value" id="stat-unsummarized"></span>

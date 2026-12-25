@@ -6,6 +6,7 @@ data class DashboardStats(
     val totalSummaries: Int = 0,
     val articlesLast24h: Int = 0,
     val totalEmbedded: Int = 0,
+    val unembedded: Int = 0,
     val scrapeFailed: Int = 0,
     val unsummarized: Int = 0,
     val summaryFailed: Int = 0,

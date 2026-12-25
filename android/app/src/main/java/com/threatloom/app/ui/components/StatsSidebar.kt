@@ -23,6 +23,8 @@ fun StatsSidebar(
     isResummarizingUnsummarized: Boolean = false,
     onBackfillTlcTags: (() -> Unit)? = null,
     isBackfillingTlcTags: Boolean = false,
+    onEmbed: (() -> Unit)? = null,
+    isEmbedding: Boolean = false,
     isBusy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -36,6 +38,16 @@ fun StatsSidebar(
             StatRow("Articles", stats.totalArticles.toString())
             StatRow("Sources", stats.totalSources.toString())
             StatRow("Summaries", stats.totalSummaries.toString())
+            StatRow("Embeddings", stats.totalEmbedded.toString())
+            if (stats.unembedded > 0) {
+                ActionStatRow(
+                    label = "Not embedded",
+                    value = stats.unembedded.toString(),
+                    onAction = onEmbed,
+                    isRunning = isEmbedding,
+                    isBusy = isBusy
+                )
+            }
             if (stats.unsummarized > 0) {
                 ActionStatRow(
                     label = "Unsummarized",

@@ -122,7 +122,8 @@ When the human concedes your position, or you are genuinely persuaded by theirs,
             )
             val concluded = result.content.contains(CONCLUSION_MARKER)
             val cleaned = result.content.replace(CONCLUSION_MARKER, "").trimEnd()
-            RagChatResult(ChatMessage("assistant", cleaned, modelUsed = model, concluded = concluded, webSearchCount = result.webSearchCalls), working)
+            val answer = if (plan.needsRetrieval) semanticSearchUseCase.flagIfUnavailable(cleaned) else cleaned
+            RagChatResult(ChatMessage("assistant", answer, modelUsed = model, concluded = concluded, webSearchCount = result.webSearchCalls), working)
         } catch (e: Exception) {
             appLogger.e(TAG, "LLM call failed: ${e.message}")
             RagChatResult(ChatMessage("assistant", "Error: ${e.message}"), working)

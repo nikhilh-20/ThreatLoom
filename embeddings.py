@@ -94,7 +94,11 @@ def generate_embeddings_batch(texts):
                 input=texts,
             )
             return [item.embedding for item in response.data]
-        except RateLimitError:
+        except RateLimitError as e:
+            # OpenAI also uses 429 for an account with no credit; waiting won't fix that.
+            if e.code == "insufficient_quota":
+                logger.error("OpenAI account is out of credit, skipping embedding generation")
+                return None
             wait = 2 ** (attempt + 1)
             logger.warning(f"Rate limited, waiting {wait}s before retry")
             time.sleep(wait)
